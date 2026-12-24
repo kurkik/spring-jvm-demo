@@ -10,6 +10,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Component;
 
+@lombok.extern.slf4j.Slf4j
 @Component
 @RequiredArgsConstructor
 public class OrderEventsListener {
@@ -42,6 +43,15 @@ public class OrderEventsListener {
             properties = ORDER_EVENT)
     public void onOrderPaid(OrderEvent order) {
         sqsTemplate.send(to -> to.queue(fulfilmentQueue).payload(order));
+    }
+
+    /**
+     * Refunded orders.
+     */
+    @KafkaListener(topics = "fulfilment.orders.refunded", groupId = "fulfilment-refunds", containerFactory = "orderListenerContainerFactory",
+            properties = ORDER_EVENT)
+    public void onOrderRefunded(OrderEvent order) {
+        log.info("Order {} was refunded", order.orderId());
     }
 
     /**

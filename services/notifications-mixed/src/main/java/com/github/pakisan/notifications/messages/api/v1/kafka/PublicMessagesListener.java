@@ -21,6 +21,7 @@ public class PublicMessagesListener {
     @KafkaListener(
             topics = "notifications.messages.public",
             groupId = "notifications-public-router",
+            concurrency = "three",
             containerFactory = "sendPublicMessageRequestConsumerFactory"
     )
     public void listen(SendPublicMessageRequest message) {
