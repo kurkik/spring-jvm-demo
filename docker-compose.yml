@@ -1,0 +1,177 @@
+# The demo's brokers and three services. One profile per protocol starts that broker alone;
+# the services need all of them (profile "all", the default, see .env).
+#
+# Host ports are off the defaults so that brokers already running on this machine are left alone.
+name: spring-jvm-demo
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    profiles: [kafka, all]
+    mem_limit: 1536m
+    ports: ["39092:39092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,HOST://0.0.0.0:39092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:39092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  pulsar:
+    image: apachepulsar/pulsar:4.0.14
+    profiles: [pulsar, all]
+    mem_limit: 1100m
+    ports: ["46650:46650", "48080:8080"]
+    command: >-
+      sh -c "bin/apply-config-from-env.py conf/standalone.conf && exec bin/pulsar standalone -nfw --no-stream-storage"
+    environment:
+      PULSAR_MEM: -Xms256m -Xmx384m -XX:MaxDirectMemorySize=256m
+      # One address for the application's container, one for clients on the host
+      PULSAR_PREFIX_advertisedListeners: internal:pulsar://pulsar:6650,external:pulsar://localhost:46650
+      PULSAR_PREFIX_bindAddresses: external:pulsar://0.0.0.0:46650
+      PULSAR_PREFIX_internalListenerName: internal
+      PULSAR_PREFIX_brokerDeleteInactiveTopicsEnabled: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "bin/pulsar-admin brokers healthcheck > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 20s
+      retries: 30
+
+  # Amazon SNS and SQS
+  localstack:
+    image: localstack/localstack:4.9
+    profiles: [sns, sqs, all]
+    mem_limit: 512m
+    ports: ["44566:4566"]
+    environment:
+      SERVICES: sns,sqs,sts
+      AWS_DEFAULT_REGION: eu-west-1
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:4566/_localstack/health | grep -q '\"sqs\": \"\\(available\\|running\\)\"'"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  # JMS
+  artemis:
+    image: apache/activemq-artemis:2.44.0-alpine
+    profiles: [jms, all]
+    mem_limit: 512m
+    ports: ["41616:61616", "48161:8161"]
+    environment:
+      ARTEMIS_USER: demo
+      ARTEMIS_PASSWORD: demo
+      # Nothing is kept. With persistence on, the broker blocks every send once Docker's disk is 90% full
+      EXTRA_ARGS: --http-host 0.0.0.0 --relax-jolokia --disable-persistence
+    healthcheck:
+      test: ["CMD-SHELL", "/var/lib/artemis-instance/bin/artemis check node --up --user demo --password demo > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 20s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    profiles: [rabbitmq, all]
+    mem_limit: 384m
+    ports: ["45672:5672", "45673:15672"]
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 10s
+      timeout: 20s
+      retries: 30
+
+  orders:
+    build: {context: ., target: orders-kotlin}
+    image: spring-jvm-demo-orders-kotlin
+    profiles: [all]
+    mem_limit: 700m
+    ports: ["48091:48091"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx288m
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_PULSAR_CLIENT_SERVICE_URL: pulsar://pulsar:6650
+      SPRING_PULSAR_ADMIN_SERVICE_URL: http://pulsar:8080
+      SPRING_CLOUD_AWS_ENDPOINT: http://localstack:4566
+      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+    depends_on:
+      kafka: {condition: service_healthy}
+      pulsar: {condition: service_healthy}
+      localstack: {condition: service_healthy}
+      artemis: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    healthcheck:
+      # The port opens once the listeners have started
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/48091"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  fulfilment:
+    build: {context: ., target: fulfilment-java}
+    image: spring-jvm-demo-fulfilment-java
+    profiles: [all]
+    mem_limit: 700m
+    ports: ["48092:48092"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx288m
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_PULSAR_CLIENT_SERVICE_URL: pulsar://pulsar:6650
+      SPRING_PULSAR_ADMIN_SERVICE_URL: http://pulsar:8080
+      SPRING_CLOUD_AWS_ENDPOINT: http://localstack:4566
+      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+    depends_on:
+      kafka: {condition: service_healthy}
+      pulsar: {condition: service_healthy}
+      localstack: {condition: service_healthy}
+      artemis: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    healthcheck:
+      # The port opens once the listeners have started
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/48092"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  notifications:
+    build: {context: ., target: notifications-mixed}
+    image: spring-jvm-demo-notifications-mixed
+    profiles: [all]
+    mem_limit: 700m
+    ports: ["48093:48093"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx288m
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_PULSAR_CLIENT_SERVICE_URL: pulsar://pulsar:6650
+      SPRING_PULSAR_ADMIN_SERVICE_URL: http://pulsar:8080
+      SPRING_CLOUD_AWS_ENDPOINT: http://localstack:4566
+      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+    depends_on:
+      kafka: {condition: service_healthy}
+      pulsar: {condition: service_healthy}
+      localstack: {condition: service_healthy}
+      artemis: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    healthcheck:
+      # The port opens once the listeners have started
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/48093"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
