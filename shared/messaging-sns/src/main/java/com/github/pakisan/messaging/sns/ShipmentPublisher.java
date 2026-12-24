@@ -27,6 +27,14 @@ public class ShipmentPublisher {
         );
     }
 
+    public void shipmentReturned(ShipmentEvent shipment) {
+        snsTemplate.sendNotification(SnsTopics.SHIPMENTS_RETURNED, shipment, "Shipment returned");
+    }
+
+    public void shipmentDelayed(ShipmentEvent shipment) {
+        snsTemplate.sendNotification(SnsTopics.SHIPMENTS_DELAYED, shipment, "Shipment delayed");
+    }
+
     public void shipmentAudited(ShipmentEvent shipment) {
         snsTemplate.convertAndSend(SnsTopics.SHIPMENTS_AUDIT, shipment);
     }

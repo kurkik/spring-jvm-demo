@@ -11,4 +11,8 @@ class FulfilmentService(private val shipmentPublisher: ShipmentPublisher) {
     fun fulfil(order: OrderEvent) {
         shipmentPublisher.shipmentCreated(ShipmentEvent(order.orderId, order.customer))
     }
+
+    fun delayed(order: OrderEvent) {
+        shipmentPublisher.shipmentDelayed(ShipmentEvent(order.orderId, order.customer))
+    }
 }

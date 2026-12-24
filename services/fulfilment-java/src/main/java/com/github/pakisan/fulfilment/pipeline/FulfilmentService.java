@@ -16,4 +16,8 @@ public class FulfilmentService {
         shipmentPublisher.shipmentCreated(new ShipmentEvent(order.orderId(), order.customer()));
     }
 
+    public void returned(OrderEvent order) {
+        shipmentPublisher.shipmentReturned(new ShipmentEvent(order.orderId(), order.customer()));
+    }
+
 }

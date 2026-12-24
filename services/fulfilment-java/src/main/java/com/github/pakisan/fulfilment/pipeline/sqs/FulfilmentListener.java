@@ -28,6 +28,7 @@ public class FulfilmentListener {
     @SqsListener(queueNames = "fulfilment-orders-returns", maxConcurrentMessages = "10", maxMessagesPerPoll = "5")
     public void onReturn(OrderEvent order) {
         sqsTemplate.send("fulfilment-orders-returns-archive", order);
+        fulfilmentService.returned(order);
     }
 
 }
