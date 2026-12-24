@@ -13,7 +13,9 @@ public class FulfilmentService {
     private final ShipmentPublisher shipmentPublisher;
 
     public void fulfil(OrderEvent order) {
-        shipmentPublisher.shipmentCreated(new ShipmentEvent(order.orderId(), order.customer()));
+        var shipment = new ShipmentEvent(order.orderId(), order.customer());
+        shipmentPublisher.shipmentCreated(shipment);
+        shipmentPublisher.shipmentAudited(shipment);
     }
 
 }
