@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service
 class FulfilmentService(private val shipmentPublisher: ShipmentPublisher) {
 
     fun fulfil(order: OrderEvent) {
-        shipmentPublisher.shipmentCreated(ShipmentEvent(order.orderId, order.customer))
+        val shipment = ShipmentEvent(order.orderId, order.customer)
+        shipmentPublisher.shipmentCreated(shipment)
+        shipmentPublisher.shipmentAudited(shipment)
     }
 }
