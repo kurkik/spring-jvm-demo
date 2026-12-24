@@ -26,5 +26,6 @@ class FulfilmentListener(
     @SqsListener(queueNames = ["orders-returns"], maxConcurrentMessages = "10", maxMessagesPerPoll = "5")
     fun onReturn(order: OrderEvent) {
         sqsTemplate.send("orders-returns-archive", order)
+        sqsTemplate.send("fulfilment-orders-cancellations", order.orderId)
     }
 }

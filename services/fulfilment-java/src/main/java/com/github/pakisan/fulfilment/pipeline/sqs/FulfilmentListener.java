@@ -5,8 +5,10 @@ import com.github.pakisan.fulfilment.pipeline.dto.OrderEvent;
 import io.awspring.cloud.sqs.annotation.SqsListener;
 import io.awspring.cloud.sqs.operations.SqsTemplate;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class FulfilmentListener {
@@ -28,6 +30,14 @@ public class FulfilmentListener {
     @SqsListener(queueNames = "fulfilment-orders-returns", maxConcurrentMessages = "10", maxMessagesPerPoll = "5")
     public void onReturn(OrderEvent order) {
         sqsTemplate.send("fulfilment-orders-returns-archive", order);
+    }
+
+    /**
+     * Orders cancelled by the orders service: the message is the order's id.
+     */
+    @SqsListener("fulfilment-orders-cancellations")
+    public void onCancellation(String orderId) {
+        log.info("Order {} was cancelled", orderId);
     }
 
 }
