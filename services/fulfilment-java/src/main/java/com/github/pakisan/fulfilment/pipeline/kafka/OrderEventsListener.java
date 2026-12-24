@@ -3,9 +3,7 @@ package com.github.pakisan.fulfilment.pipeline.kafka;
 import com.github.pakisan.fulfilment.pipeline.Destinations;
 import com.github.pakisan.fulfilment.pipeline.OrderService;
 import com.github.pakisan.fulfilment.pipeline.dto.OrderEvent;
-import io.awspring.cloud.sqs.operations.SqsTemplate;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Component;
@@ -21,10 +19,7 @@ public class OrderEventsListener {
             "spring.json.value.default.type=com.github.pakisan.fulfilment.pipeline.dto.OrderEvent";
 
     private final OrderService orderService;
-    private final SqsTemplate sqsTemplate;
 
-    @Value("${demo.sqs.fulfilment-queue}")
-    private String fulfilmentQueue;
 
     /**
      * Call-chain forward: listener, {@link OrderService}, {@link OrderEventsPublisher}.
@@ -33,15 +28,6 @@ public class OrderEventsListener {
             properties = ORDER_EVENT)
     public void onOrderCreated(OrderEvent order) {
         orderService.accept(order);
-    }
-
-    /**
-     * Cross-protocol forward: Apache Kafka to Amazon SQS.
-     */
-    @KafkaListener(topics = Destinations.KAFKA_ORDERS_PAID, groupId = "fulfilment-pipeline", containerFactory = "orderListenerContainerFactory",
-            properties = ORDER_EVENT)
-    public void onOrderPaid(OrderEvent order) {
-        sqsTemplate.send(to -> to.queue(fulfilmentQueue).payload(order));
     }
 
     /**
