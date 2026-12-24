@@ -28,7 +28,7 @@ class PublicMessagesListener(private val messagesRouter: MessagesRouter) {
     @SendTo("orders.messages.public.replies") // https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/annotation-send-to.html
     @KafkaListener(
         topics = ["orders.messages.public"],
-        groupId = "orders-public-replier",
+        groupId = "orders-public-router",
         containerFactory = "sendPublicMessageRequestConsumerFactory",
     )
     fun listenAndReply(message: SendPublicMessageRequest): SendPublicMessageRequest {
